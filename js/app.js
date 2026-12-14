@@ -3,6 +3,7 @@
 import * as rules from './rules.js';
 import { loadState, saveState, resetState } from './store.js';
 import { CATEGORIES } from './seed.js';
+import { initShelf, pauseShelf, resumeShelf, getCurrentVolumeCategory } from './shelf.js';
 
 let data = loadState();
 
@@ -18,6 +19,8 @@ const dom = {
   landing: el('landing'),
   app: el('app'),
   enterApp: el('enter-app'),
+  backToShelf: el('back-to-shelf'),
+  openVolumeMarketplace: el('open-volume-marketplace'),
   memberSelect: el('member-select'),
   resetDemo: el('reset-demo'),
   headerCreditsVal: el('header-credits-val'),
@@ -735,17 +738,41 @@ function render() {
 
 /* ---------- events ---------- */
 
-function openApp(tab = tabFromHash() || 'marketplace') {
+function openApp(tab = tabFromHash() || 'marketplace', category = '') {
   dom.landing.hidden = true;
+  pauseShelf();
   dom.app.hidden = false;
   render();
+  if (category) {
+    dom.filterCategory.value = category;
+    renderMarketplace();
+  }
   setTab(tab);
   const active = dom.tabs.find((button) => button.dataset.tab === tab);
   if (active) active.focus();
   window.scrollTo(0, 0);
 }
 
-dom.enterApp.addEventListener('click', () => openApp());
+function openShelf() {
+  dom.app.hidden = true;
+  dom.landing.hidden = false;
+  history.replaceState(null, '', window.location.pathname + window.location.search);
+  resumeShelf();
+}
+
+if (dom.enterApp) {
+  dom.enterApp.addEventListener('click', () => openApp());
+}
+
+if (dom.backToShelf) {
+  dom.backToShelf.addEventListener('click', openShelf);
+}
+
+if (dom.openVolumeMarketplace) {
+  dom.openVolumeMarketplace.addEventListener('click', () => {
+    openApp('marketplace', getCurrentVolumeCategory());
+  });
+}
 
 // Landing page links open the app on their own tab.
 document.querySelectorAll('[data-open-tab]').forEach((button) => {
@@ -933,4 +960,5 @@ if (initialTab) {
   setTab(initialTab);
 } else {
   setTab('marketplace', false);
+  initShelf();
 }
