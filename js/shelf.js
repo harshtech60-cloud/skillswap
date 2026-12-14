@@ -350,6 +350,7 @@ const BOOKS = [
     let bookRigs = [];
     let hitTargets = [];
     let rafId = 0;
+    let idleFrameTimer = 0;
     let lastTime = performance.now();
     let mode = "hero";
     let transitionTime = 0;
@@ -1307,8 +1308,8 @@ const BOOKS = [
       };
 
       sharedPageEdgeTextures = {
-        fore: makeEdgeTexture(512, 2048, "fore-edge"),
-        headTail: makeEdgeTexture(2048, 384, "head-tail-edge")
+        fore: makeEdgeTexture(256, 1024, "fore-edge"),
+        headTail: makeEdgeTexture(1024, 256, "head-tail-edge")
       };
       return sharedPageEdgeTextures;
     }
@@ -2459,7 +2460,7 @@ const BOOKS = [
       key.name = "shadow-key";
       key.position.set(-4.6, 7.4, 5.8);
       key.castShadow = true;
-      key.shadow.mapSize.set(2048, 2048);
+      key.shadow.mapSize.set(1024, 1024);
       key.shadow.camera.left = -6;
       key.shadow.camera.right = 6;
       key.shadow.camera.top = 6;
@@ -3911,12 +3912,18 @@ const BOOKS = [
       renderer.render(scene, camera);
 
       const shelfMoving = Math.abs(position - targetPosition) > 0.0005 || wheelIdle > 0;
-      const shouldContinue = !reducedMotion
-        || mode === "opening"
+      const shouldContinue = mode === "opening"
         || mode === "closing"
         || shelfMoving
-        || themeIsMoving;
-      if (shouldContinue && !suspended) requestFrame();
+        || themeIsMoving
+        || (mode === "detail" && pageDrag.active);
+      if (shouldContinue && !suspended) {
+        requestFrame();
+      } else if (!reducedMotion && !suspended) {
+        // Gentle idle cadence (~20fps) for ambient dust without pinning CPU/GPU at 60fps.
+        clearTimeout(idleFrameTimer);
+        idleFrameTimer = setTimeout(requestFrame, 50);
+      }
     }
 
     function resize() {
@@ -3924,7 +3931,7 @@ const BOOKS = [
       viewHeight = window.innerHeight;
       configureResponsiveTargets();
       renderer.setSize(viewWidth, viewHeight, false);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, viewWidth < 820 ? 1.5 : 2));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, viewWidth < 820 ? 1.15 : 1.35));
       camera.aspect = viewWidth / viewHeight;
       camera.updateProjectionMatrix();
 
@@ -4122,7 +4129,7 @@ const BOOKS = [
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 0.9;
       renderer.shadowMap.enabled = true;
-      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.shadowMap.type = THREE.PCFShadowMap;
       renderer.setClearColor(0x000000, 0);
 
       scene = new THREE.Scene();
@@ -4226,6 +4233,7 @@ const BOOKS = [
 
     export function pauseShelf() {
       suspended = true;
+      clearTimeout(idleFrameTimer);
       if (rafId) {
         cancelAnimationFrame(rafId);
         rafId = 0;

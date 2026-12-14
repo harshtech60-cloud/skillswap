@@ -321,6 +321,64 @@ export function createOffer(state, mentorId, input, nowMs = Date.now()) {
   return done(`Offer published with ${offer.slots.length} slot(s).`, { offer });
 }
 
+/* ---------- auth / member accounts ---------- */
+
+export function registerMember(state, input) {
+  const name = String(input.name || '').trim();
+  const email = String(input.email || '').trim().toLowerCase();
+  const major = String(input.major || '').trim() || 'Peer Learner';
+  const password = String(input.password || '');
+
+  if (name.length < 2) return fail('Enter your name (at least 2 characters).');
+  if (!email || !email.includes('@')) return fail('Enter a valid email address.');
+  if (password.length < 4) return fail('Choose a password with at least 4 characters.');
+
+  const exists = state.members.some(
+    (m) => (m.email && m.email.toLowerCase() === email) || m.name.toLowerCase() === name.toLowerCase()
+  );
+  if (exists) return fail('An account with this name or email already exists. Sign in instead.');
+
+  const member = {
+    id: `m_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+    name,
+    email,
+    major,
+    password,
+    startingCredits: STARTING_CREDITS,
+  };
+  state.members.push(member);
+  state.currentMemberId = member.id;
+  state.signedInMemberId = member.id;
+
+  return done(`Welcome, ${member.name}. You start with ${STARTING_CREDITS} time credits.`, { member });
+}
+
+export function authenticateMember(state, identifier, password = '', quickMemberId = '') {
+  if (quickMemberId) {
+    const member = memberById(state, quickMemberId);
+    if (!member) return fail('Selected member was not found.');
+    state.currentMemberId = member.id;
+    state.signedInMemberId = member.id;
+    return done(`Signed in as ${member.name}.`, { member });
+  }
+
+  const query = String(identifier || '').trim().toLowerCase();
+  if (!query) return fail('Enter your email or member name.');
+
+  const member = state.members.find(
+    (m) => (m.email && m.email.toLowerCase() === query) || m.name.toLowerCase() === query
+  );
+  if (!member) return fail('No account found with that name or email.');
+
+  if (member.password && member.password !== String(password || '')) {
+    return fail('Incorrect password. Please try again.');
+  }
+
+  state.currentMemberId = member.id;
+  state.signedInMemberId = member.id;
+  return done(`Signed in as ${member.name}.`, { member });
+}
+
 /* ---------- formatting helpers used by messages ---------- */
 
 export function formatWhen(iso) {

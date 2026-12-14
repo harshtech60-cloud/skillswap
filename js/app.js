@@ -19,6 +19,25 @@ const dom = {
   landing: el('landing'),
   app: el('app'),
   enterApp: el('enter-app'),
+  landingSigninBtn: el('landing-signin-btn'),
+  appSigninBtn: el('app-signin-btn'),
+  appSignoutBtn: el('app-signout-btn'),
+  signedInBadge: el('signed-in-badge'),
+  signedInName: el('signed-in-name'),
+  authModal: el('auth-modal'),
+  authClose: el('auth-close'),
+  authTabSignin: el('auth-tab-signin'),
+  authTabSignup: el('auth-tab-signup'),
+  authError: el('auth-error'),
+  signinForm: el('signin-form'),
+  signupForm: el('signup-form'),
+  siIdentifier: el('si-identifier'),
+  siPassword: el('si-password'),
+  suName: el('su-name'),
+  suEmail: el('su-email'),
+  suMajor: el('su-major'),
+  suPassword: el('su-password'),
+  quickSigninList: el('quick-signin-list'),
   backToShelf: el('back-to-shelf'),
   openVolumeMarketplace: el('open-volume-marketplace'),
   memberSelect: el('member-select'),
@@ -113,12 +132,31 @@ function save() {
 /* ---------- member select & header balance ---------- */
 
 function renderMemberSelect() {
-  if (dom.memberSelect.options.length === 0) {
+  const signature = data.members.map((m) => m.id).join(',');
+  if (dom.memberSelect.dataset.members !== signature) {
     dom.memberSelect.innerHTML = data.members
       .map((m) => `<option value="${m.id}">${escapeHtml(m.name)}</option>`)
       .join('');
+    dom.memberSelect.dataset.members = signature;
   }
   dom.memberSelect.value = data.currentMemberId;
+}
+
+function renderAuthState() {
+  const signedIn = data.signedInMemberId ? rules.memberById(data, data.signedInMemberId) : null;
+  if (dom.signedInBadge && dom.appSigninBtn && dom.signedInName) {
+    if (signedIn) {
+      dom.signedInName.textContent = signedIn.name;
+      dom.signedInBadge.hidden = false;
+      dom.appSigninBtn.hidden = true;
+    } else {
+      dom.signedInBadge.hidden = true;
+      dom.appSigninBtn.hidden = false;
+    }
+  }
+  if (dom.landingSigninBtn) {
+    dom.landingSigninBtn.textContent = signedIn ? `${signedIn.name}` : 'Sign In';
+  }
 }
 
 function renderHeaderBalance() {
@@ -727,6 +765,7 @@ function setFieldError(fieldId, errorEl, message) {
 
 function render() {
   renderMemberSelect();
+  renderAuthState();
   renderHeaderBalance();
   fillCategorySelects();
   renderMarketplace();
@@ -771,6 +810,117 @@ if (dom.backToShelf) {
 if (dom.openVolumeMarketplace) {
   dom.openVolumeMarketplace.addEventListener('click', () => {
     openApp('marketplace', getCurrentVolumeCategory());
+  });
+}
+
+/* ---------- sign in / create account ---------- */
+
+function setAuthTab(mode) {
+  const isSignup = mode === 'signup';
+  if (dom.authError) dom.authError.textContent = '';
+  if (dom.authTabSignin && dom.authTabSignup && dom.signinForm && dom.signupForm) {
+    dom.authTabSignin.classList.toggle('is-active', !isSignup);
+    dom.authTabSignin.setAttribute('aria-selected', String(!isSignup));
+    dom.authTabSignup.classList.toggle('is-active', isSignup);
+    dom.authTabSignup.setAttribute('aria-selected', String(isSignup));
+    dom.signinForm.hidden = isSignup;
+    dom.signupForm.hidden = !isSignup;
+  }
+}
+
+function renderQuickSignin() {
+  if (!dom.quickSigninList) return;
+  dom.quickSigninList.innerHTML = data.members
+    .map(
+      (m) =>
+        `<button class="quick-signin-chip" type="button" data-quick-signin="${m.id}">${escapeHtml(m.name)}</button>`
+    )
+    .join('');
+}
+
+function openAuthModal(mode = 'signin') {
+  if (!dom.authModal) return;
+  renderQuickSignin();
+  setAuthTab(mode);
+  dom.authModal.hidden = false;
+  const target = mode === 'signup' ? dom.suName : dom.siIdentifier;
+  if (target) target.focus();
+}
+
+function closeAuthModal() {
+  if (dom.authModal) dom.authModal.hidden = true;
+}
+
+function completeAuth(result) {
+  if (!result.ok) {
+    if (dom.authError) dom.authError.textContent = result.message;
+    return;
+  }
+  save();
+  closeAuthModal();
+  if (dom.signinForm) dom.signinForm.reset();
+  if (dom.signupForm) dom.signupForm.reset();
+  if (!dom.landing.hidden) {
+    openApp();
+  } else {
+    render();
+  }
+  flash(result.message, 'success');
+}
+
+if (dom.landingSigninBtn) {
+  dom.landingSigninBtn.addEventListener('click', () => openAuthModal('signin'));
+}
+if (dom.appSigninBtn) {
+  dom.appSigninBtn.addEventListener('click', () => openAuthModal('signin'));
+}
+if (dom.appSignoutBtn) {
+  dom.appSignoutBtn.addEventListener('click', () => {
+    data.signedInMemberId = null;
+    save();
+    render();
+    flash('Signed out.', 'info');
+  });
+}
+if (dom.authClose) {
+  dom.authClose.addEventListener('click', closeAuthModal);
+}
+if (dom.authModal) {
+  dom.authModal.addEventListener('click', (event) => {
+    if (event.target === dom.authModal) closeAuthModal();
+  });
+}
+if (dom.authTabSignin) {
+  dom.authTabSignin.addEventListener('click', () => setAuthTab('signin'));
+}
+if (dom.authTabSignup) {
+  dom.authTabSignup.addEventListener('click', () => setAuthTab('signup'));
+}
+if (dom.quickSigninList) {
+  dom.quickSigninList.addEventListener('click', (event) => {
+    const btn = event.target.closest('[data-quick-signin]');
+    if (!btn) return;
+    const result = rules.authenticateMember(data, '', '', btn.dataset.quickSignin);
+    completeAuth(result);
+  });
+}
+if (dom.signinForm) {
+  dom.signinForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const result = rules.authenticateMember(data, dom.siIdentifier.value, dom.siPassword.value);
+    completeAuth(result);
+  });
+}
+if (dom.signupForm) {
+  dom.signupForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const result = rules.registerMember(data, {
+      name: dom.suName.value,
+      email: dom.suEmail.value,
+      major: dom.suMajor.value,
+      password: dom.suPassword.value,
+    });
+    completeAuth(result);
   });
 }
 
