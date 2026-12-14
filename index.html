@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>SkillSwap — peer skill exchange in time credits</title>
 <meta name="description" content="SkillSwap: teach one hour, learn one hour. A peer skill exchange that pays members in time credits." />
+<meta property="og:title" content="SkillSwap — peer skill exchange in time credits" />
+<meta property="og:description" content="SkillSwap: teach one hour, learn one hour. A peer skill exchange that pays members in time credits." />
 <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
@@ -193,6 +195,10 @@
       </div>
     </div>
     <div class="header-actions">
+      <div id="header-balance-chip" class="header-balance-chip" title="Current credit balance" aria-live="polite">
+        <span class="header-chip-label">Credits</span>
+        <span id="header-credits-val" class="header-chip-val">10</span>
+      </div>
       <div class="field field-inline">
         <label for="member-select">Demo member</label>
         <select id="member-select"></select>
@@ -246,6 +252,9 @@
             <option value="rating-asc">Rating: low to high</option>
           </select>
         </div>
+        <div class="filter-actions">
+          <button id="clear-filters" class="btn btn-ghost" type="button">Clear filters</button>
+        </div>
       </form>
 
       <p id="result-count" class="muted" aria-live="polite"></p>
@@ -277,40 +286,61 @@
       <p class="muted">Create an offer. Mark a session completed after it starts to earn its credits.</p>
 
       <form id="offer-form" class="card form-card" novalidate>
-        <h3>Create a new offer</h3>
-        <div class="field">
-          <label for="o-title">Title</label>
-          <input id="o-title" type="text" autocomplete="off" />
+        <div class="form-header">
+          <h3>Create a new offer</h3>
+          <p class="muted small">Share your skills with other members and earn 1–5 credits per session.</p>
         </div>
-        <div class="field">
-          <label for="o-category">Category</label>
-          <select id="o-category"></select>
-        </div>
-        <div class="field">
-          <label for="o-level">Level</label>
-          <select id="o-level">
-            <option value="">Choose a level</option>
-            <option>Beginner</option>
-            <option>Intermediate</option>
-            <option>Advanced</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="o-duration">Duration</label>
-          <select id="o-duration">
-            <option value="30">30 minutes</option>
-            <option value="60">60 minutes</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="o-cost">Credit cost (1 to 5)</label>
-          <input id="o-cost" type="number" min="1" max="5" step="1" inputmode="numeric" />
-        </div>
-        <fieldset class="slots-fieldset">
-          <legend>Time slots (next 7 days)</legend>
+
+        <fieldset class="form-group">
+          <legend class="form-group-title">1. Skill Information</legend>
+          <div class="field">
+            <label for="o-title">Title <span class="req" aria-hidden="true">*</span></label>
+            <input id="o-title" type="text" placeholder="e.g. Intro to Docker Containers" autocomplete="off" />
+            <span id="err-o-title" class="field-error" aria-live="polite"></span>
+          </div>
+          <div class="form-row">
+            <div class="field">
+              <label for="o-category">Category <span class="req" aria-hidden="true">*</span></label>
+              <select id="o-category"></select>
+              <span id="err-o-category" class="field-error" aria-live="polite"></span>
+            </div>
+            <div class="field">
+              <label for="o-level">Level <span class="req" aria-hidden="true">*</span></label>
+              <select id="o-level">
+                <option value="">Choose a level</option>
+                <option>Beginner</option>
+                <option>Intermediate</option>
+                <option>Advanced</option>
+              </select>
+              <span id="err-o-level" class="field-error" aria-live="polite"></span>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="form-group">
+          <legend class="form-group-title">2. Duration & Credit Cost</legend>
+          <div class="form-row">
+            <div class="field">
+              <label for="o-duration">Duration <span class="req" aria-hidden="true">*</span></label>
+              <select id="o-duration">
+                <option value="30">30 minutes</option>
+                <option value="60">60 minutes</option>
+              </select>
+              <span id="err-o-duration" class="field-error" aria-live="polite"></span>
+            </div>
+            <div class="field">
+              <label for="o-cost">Credit cost (1 to 5) <span class="req" aria-hidden="true">*</span></label>
+              <input id="o-cost" type="number" min="1" max="5" step="1" inputmode="numeric" placeholder="e.g. 3" />
+              <span id="err-o-cost" class="field-error" aria-live="polite"></span>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="slots-fieldset form-group">
+          <legend class="form-group-title">3. Time slots (next 7 days)</legend>
           <p class="muted small">Slot 1 is required. Each slot must be in the future and within 7 days.</p>
           <div class="field">
-            <label for="o-slot-1">Slot 1</label>
+            <label for="o-slot-1">Slot 1 <span class="req" aria-hidden="true">*</span></label>
             <input id="o-slot-1" type="datetime-local" />
           </div>
           <div class="field">
@@ -321,8 +351,12 @@
             <label for="o-slot-3">Slot 3 (optional)</label>
             <input id="o-slot-3" type="datetime-local" />
           </div>
+          <span id="err-o-slots" class="field-error" aria-live="polite"></span>
         </fieldset>
-        <button class="btn btn-primary" type="submit">Publish offer</button>
+
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">Publish offer</button>
+        </div>
         <p id="offer-error" class="form-error" role="alert"></p>
       </form>
 
