@@ -1,62 +1,82 @@
 # SkillSwap
 
-A peer skill-exchange app that pays members in time credits. Teach one hour, learn one hour.
+A peer skill-exchange app that pays members in time credits. **Teach one hour, learn one hour.**
 
-**Harsh — Enrollment No: 2601070030**
+**Live Demo:** https://skillswap-harsh.netlify.app  
+**Author:** Harsh — Enrollment No: `2601070030`
 
-Frontend only. No sign-in, no auth, no database. All data lives in `localStorage` (key `skillswap_v1`) and stays after a refresh.
+Frontend-only SPA with an interactive Three.js 3D bookshelf landing experience and a zero-backend client app. No sign-in, no auth, no database — all state lives in `localStorage` (key `skillswap_v1`) and persists across refreshes.
 
-## Run it
+---
 
-Open `index.html` in a browser, or serve the folder:
+## Highlights
 
+- **Interactive 3D Skill Shelf (`Three.js r165`)** — Seven tactile hardcover volumes (`Programming`, `Data & SQL`, `Design`, `Career`, `Communication`, `Languages`, `Music & Craft`) you can browse via wheel, arrow keys, or markers; pull off the shelf, open covers, flip sample pages, orbit in 3D, or jump straight into a filtered Marketplace view.
+- **Marketplace** — 18 offers across 10 categories with title/mentor search, category & level filters, cost/rating sorting, day-grouped time slots (`Today`, `Tomorrow`, date), and live open-slot counts (`Fully Booked` when 0 future slots remain). You cannot book your own offer.
+- **Booking Rules Engine** — Every booking runs 5 ordered checks: own offer, slot taken or past, max 3 active `Booked` sessions, time overlap (learning or teaching), and credit balance. Successful bookings deduct credits, record a ledger row, and issue a unique booking ID (`BK-1009`, `BK-1010`, …).
+- **Wallet & Ledger** — Balance is never stored directly; it is always computed as `10 + sum(ledger)`. Displays starting base, transaction count, and a responsive ledger table (stacked cards on mobile).
+- **My Sessions** — Splits sessions into **Upcoming** and **Past & Completed** for both Learning and Teaching. Includes a pre-cancellation refund preview: **2+ hours** before start gives a full refund; **under 2 hours** refunds `floor(cost / 2)` and marks the remainder forfeited while reopening the slot. Completed sessions accept a single `1–5` rating that updates the offer's average.
+- **Mentor Desk** — 3-step validated form to publish new offers (all fields required, 1–5 credits, 30 or 60 min, up to 3 future slots within 7 days), view incoming bookings sorted by start time, and mark sessions `Completed` once they start to earn credits.
+
+---
+
+## Run Locally
+
+### Option 1: Static server (no dependencies)
 ```bash
 python3 -m http.server 5173 --bind 127.0.0.1
-# then open http://127.0.0.1:5173/index.html
+# open http://127.0.0.1:5173/index.html
 ```
 
-No build step and no packages. ES modules load straight from the browser.
+### Option 2: Node / Express server
+```bash
+npm install
+npm start
+# open http://localhost:3000
+```
 
-## Files
+### Build static bundle (`dist/`)
+```bash
+npm run build
+```
 
-| File | Job |
+---
+
+## Project Structure
+
+| File | Responsibility |
 | --- | --- |
-| `index.html` | Landing page (roll number, Enter app) and the app shell with 4 tabs |
-| `css/styles.css` | The only stylesheet: light theme, high contrast, responsive |
-| `js/rules.js` | **All business rules**: book, cancel, complete, rate, balance, create offer |
-| `js/seed.js` | Demo members, offers, slots, bookings and ledger, times relative to now |
-| `js/store.js` | localStorage load, save and reset |
-| `js/app.js` | Screens and events. It never changes credits by itself |
+| `index.html` | Interactive 3D shelf landing (`#landing`) and 4-tab ARIA app shell (`#app`) with hash routing (`#marketplace`, `#wallet`, `#sessions`, `#mentor`) |
+| `css/shelf.css` | Editorial ThreeUI 3D bookshelf styles, typography (`Iowan Old Style` + `Inter`), and responsive detail panel |
+| `css/styles.css` | Matching dark editorial theme (`#171a24` / `#f4eee6` / `#c87046`) for the SkillSwap app shell (`375px`–`1280px`) |
+| `js/shelf.js` | Three.js r165 3D bookshelf scene, book geometry, procedural cover motifs, page-flipping physics, and shelf/app lifecycle hooks |
+| `js/rules.js` | **All business rules**: `bookSession`, `cancelSession`, `completeSession`, `rateSession`, `createOffer`, `getBalance` |
+| `js/seed.js` | Demo members, 18 offers, slots, bookings, and ledger entries generated relative to `Date.now()` |
+| `js/store.js` | `localStorage` load, save, schema check (`version === 1`), and demo reset |
+| `js/app.js` | Screen rendering, event delegation, toast notifications, form validation, and shelf/app transitions |
+| `netlify.toml` | Netlify build & SPA rewrite configuration (`publish = "dist"`) |
+| `server.js` | Optional Express static server with SPA fallback |
 
-## Modules
+---
 
-- **Marketplace** — 18 offers with title, mentor, category, level, duration, cost, average rating and open slot count. Search by title or mentor, filter by category and level, sort by cost or rating, all together. 0 open future slots shows "Fully Booked". You cannot book your own offer.
-- **Booking** — checks run in this order: own offer, slot taken or past, 3 Booked sessions, time overlap (learning or teaching), credits. On success it deducts credits, writes a ledger row and shows a unique booking ID (`BK-1009`, `BK-1010`, …). Buttons disable on click to stop double bookings.
-- **Wallet** — balance is always `10 + sum(ledger)`, never stored. Ledger shows date, type, details, amount and booking ID.
-- **My Sessions** — Booked sessions can be cancelled before they start. 2 hours or more before: full refund. Less than 2 hours: `floor(cost / 2)`, and the rest is labelled forfeited. Cancelling reopens the slot. One 1–5 rating per Completed session, which updates the offer average.
-- **Mentor Desk** — create an offer (all fields required, at least one future slot within 7 days), see bookings sorted by start time, and mark a session Completed only after it starts. The mentor earns the credits only then.
+## Demo Accounts
 
-## Demo data
+Every credit change is recorded in the ledger, so each member's balance equals `10 + sum(ledger)`:
 
-Every change is in the ledger, so each balance equals 10 plus its ledger sum.
-
-| Member | Credits | State |
+| Member | Credits | Initial State |
 | --- | --- | --- |
-| Alex Rivera (default) | 10 | Learn session from Jordan (cost 3, Completed, not rated) and a taught session to Jordan (cost 3) |
-| Sam Chen | 4 | Two Booked sessions with Priya, cost 3 each: one started 30 minutes ago, one in 3 hours |
-| Maya Patel | 4 | Three Booked sessions, cost 2 each, in 5, 24 and 48 hours |
-| Jordan Lee | 7 | The two sessions with Alex, plus one Booked session (cost 3) in 5 hours |
-| Priya Nair | 10 | Mentor for Sam's sessions |
+| **Alex Rivera** *(default)* | 10 | 1 Completed unrated learn session from Jordan (`cost 3`) + 1 taught session to Jordan (`cost 3`) |
+| **Sam Chen** | 4 | 2 Booked sessions with Priya (`cost 3` each): one started 30 min ago, one in 3 hours |
+| **Maya Patel** | 4 | 3 Booked sessions (`cost 2` each) in 5, 24, and 48 hours (at the 3-booking limit) |
+| **Jordan Lee** | 7 | Past sessions with Alex + 1 Booked session (`cost 3`) in 5 hours |
+| **Priya Nair** | 10 | Mentor for Sam's and Maya's sessions |
 
-One offer is Fully Booked (`SQL for Analysts`). Two offers have slots at the same time (+5 hours), so the overlap rule can be shown live.
+`SQL for Analysts` starts **Fully Booked**, and two offers share a `+5h` slot so you can test the time-overlap rule live. Use **Reset Demo** in the header at any time to restore the initial seed state.
 
-Use **Reset Demo** to put the seed data back.
+---
 
-## Tests
+## Verification & Known Limits
 
-Rules were checked with a Node script: 43 checks on the five booking blocks, credit integrity, both refund tiers, slot reopening, completion timing, single rating and offer validation. There is no test runner in this repo.
-
-## Known limits
-
-- There is no backend, so data is per browser.
-- The rating is stored on the booking; the offer average is computed from its rating list.
+- **Rules Verification**: Business rules in `js/rules.js` were verified across 43 checks covering the five booking guards, ledger balance integrity, both refund tiers, slot reopening, completion timing, single-rating enforcement, and offer validation.
+- **Browser-Only Persistence**: Without a backend database, state is scoped to each browser's `localStorage`.
+- **Offer Ratings**: Individual ratings are stored on each booking; offer averages are computed dynamically from `offer.ratings`.
