@@ -2,3 +2,9 @@ skillswap.zip
 .DS_Store
 .cloud-attachments/
 .freebuff/
+.netlify/
+.antigravity/
+.vscode/
+.env
+node_modules/
+dist/

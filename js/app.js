@@ -20,6 +20,7 @@ const dom = {
   enterApp: el('enter-app'),
   memberSelect: el('member-select'),
   resetDemo: el('reset-demo'),
+  headerCreditsVal: el('header-credits-val'),
   flash: el('flash'),
   toast: el('toast'),
   toastClose: el('toast-close'),
@@ -34,6 +35,7 @@ const dom = {
   filterCategory: el('filter-category'),
   filterLevel: el('filter-level'),
   sort: el('sort'),
+  clearFilters: el('clear-filters'),
   resultCount: el('result-count'),
   offerList: el('offer-list'),
   walletBalance: el('wallet-balance'),
@@ -52,6 +54,12 @@ const dom = {
   oSlot1: el('o-slot-1'),
   oSlot2: el('o-slot-2'),
   oSlot3: el('o-slot-3'),
+  errOTitle: el('err-o-title'),
+  errOCategory: el('err-o-category'),
+  errOLevel: el('err-o-level'),
+  errODuration: el('err-o-duration'),
+  errOCost: el('err-o-cost'),
+  errOSlots: el('err-o-slots'),
 };
 
 /* ---------- small helpers ---------- */
@@ -75,7 +83,9 @@ const typeLabel = { booking: 'Booking', refund: 'Refund', earning: 'Earning' };
 let toastTimer = null;
 
 function hideToast() {
-  dom.toast.hidden = true;
+  if (dom.toast) {
+    dom.toast.hidden = true;
+  }
   if (toastTimer) {
     clearTimeout(toastTimer);
     toastTimer = null;
@@ -83,11 +93,12 @@ function hideToast() {
 }
 
 function flash(message, kind = 'info') {
+  if (!dom.flash || !dom.toast) return;
   dom.flash.textContent = message;
   dom.toast.className = `toast is-${kind}`;
   dom.toast.hidden = false;
   if (toastTimer) clearTimeout(toastTimer);
-  // Booking IDs must stay readable: never shorter than 8 seconds.
+  // Stays visible long enough to read booking IDs
   const stayMs = kind === 'error' ? 12000 : 8500;
   toastTimer = setTimeout(hideToast, stayMs);
 }
@@ -96,7 +107,7 @@ function save() {
   saveState(data);
 }
 
-/* ---------- member select ---------- */
+/* ---------- member select & header balance ---------- */
 
 function renderMemberSelect() {
   if (dom.memberSelect.options.length === 0) {
@@ -105,6 +116,13 @@ function renderMemberSelect() {
       .join('');
   }
   dom.memberSelect.value = data.currentMemberId;
+}
+
+function renderHeaderBalance() {
+  if (dom.headerCreditsVal) {
+    const balance = rules.getBalance(data, data.currentMemberId);
+    dom.headerCreditsVal.textContent = String(balance);
+  }
 }
 
 function currentMember() {
@@ -126,7 +144,9 @@ function setTab(tab, syncHash = true) {
     button.setAttribute('aria-selected', String(button.dataset.tab === tab));
   });
   Object.entries(dom.panels).forEach(([key, panel]) => {
-    panel.hidden = key !== tab;
+    if (panel) {
+      panel.hidden = key !== tab;
+    }
   });
   if (syncHash) history.replaceState(null, '', `#${tab}`);
 }
@@ -181,26 +201,71 @@ function filteredOffers() {
 function ratingText(offer) {
   const average = rules.averageRating(offer);
   if (average == null) return 'No ratings yet';
-  return `${average.toFixed(1)} / 5 (${offer.ratings.length} rating${offer.ratings.length === 1 ? '' : 's'})`;
+  return `★ ${average.toFixed(1)} / 5 (${offer.ratings.length} review${offer.ratings.length === 1 ? '' : 's'})`;
+}
+
+function groupSlotsByDay(slots) {
+  const groups = {};
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  slots.forEach((slot) => {
+    const slotDate = new Date(slot.start);
+    const dayStart = new Date(slotDate);
+    dayStart.setHours(0, 0, 0, 0);
+    const diffDays = Math.round((dayStart - today) / (24 * 60 * 60 * 1000));
+
+    let dayTitle;
+    const formattedDate = slotDate.toLocaleDateString(undefined, {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+    });
+
+    if (diffDays === 0) dayTitle = `Today · ${formattedDate}`;
+    else if (diffDays === 1) dayTitle = `Tomorrow · ${formattedDate}`;
+    else dayTitle = formattedDate;
+
+    if (!groups[dayTitle]) groups[dayTitle] = [];
+    groups[dayTitle].push(slot);
+  });
+
+  return groups;
 }
 
 function slotListHtml(offer, isMine) {
   const slots = futureSlots(offer);
   if (slots.length === 0) {
-    return '<p class="note">No future slots. This offer has no slot in the next 7 days.</p>';
+    return '<p class="note">No future slots. This offer has no open slot in the next 7 days.</p>';
   }
   if (isMine) {
-    return '<p class="note">This is your offer. You cannot book it.</p>';
+    return '<p class="note note-mine">This is your offer. You cannot book your own offer.</p>';
   }
-  return `<ul class="slots">${slots
-    .map((slot) => {
-      const taken = Boolean(slot.bookingId);
-      const right = taken
-        ? '<span class="slot-taken">Taken</span>'
-        : `<button class="btn btn-sm btn-soft" type="button" data-book="${offer.id}" data-slot="${slot.id}">Book</button>`;
-      return `<li class="slot"><span class="slot-time">${rules.formatWhen(slot.start)}</span>${right}</li>`;
-    })
-    .join('')}</ul>`;
+
+  const grouped = groupSlotsByDay(slots);
+  return `<div class="slot-groups">${Object.entries(grouped)
+    .map(([dayTitle, daySlots]) => `
+      <div class="slot-group">
+        <h4 class="slot-group-header">${escapeHtml(dayTitle)}</h4>
+        <ul class="slots">${daySlots
+          .map((slot) => {
+            const taken = Boolean(slot.bookingId);
+            const timeStr = new Date(slot.start).toLocaleTimeString(undefined, {
+              hour: '2-digit',
+              minute: '2-digit',
+            });
+            const right = taken
+              ? '<span class="slot-taken">Booked</span>'
+              : `<button class="btn btn-sm btn-soft btn-book" type="button" data-book="${offer.id}" data-slot="${slot.id}" aria-label="Book slot at ${timeStr} for ${offer.cost} credits">
+                   <span>Book</span>
+                   <span class="slot-cost-chip">${offer.cost} cr</span>
+                 </button>`;
+            return `<li class="slot"><span class="slot-time">${timeStr} <span class="slot-duration-tag">${offer.duration}m</span></span>${right}</li>`;
+          })
+          .join('')}</ul>
+      </div>
+    `)
+    .join('')}</div>`;
 }
 
 function offerCardHtml(offer, now) {
@@ -209,26 +274,40 @@ function offerCardHtml(offer, now) {
   const isOpen = ui.openOfferId === offer.id;
   const fullyBooked = open === 0;
 
-  return `<article class="card offer">
-    <div class="offer-head">
-      <h3 class="offer-title">${escapeHtml(offer.title)}</h3>
-      <span class="badge badge-level">${escapeHtml(offer.level)}</span>
+  const cardClasses = [
+    'card',
+    'offer',
+    isMine ? 'is-mine' : '',
+    fullyBooked ? 'is-fully-booked' : '',
+  ].filter(Boolean).join(' ');
+
+  return `<article class="${cardClasses}">
+    <div class="offer-content">
+      <div class="offer-head">
+        <h3 class="offer-title">${escapeHtml(offer.title)}</h3>
+        <div class="offer-badges">
+          <span class="badge badge-level">${escapeHtml(offer.level)}</span>
+          ${isMine ? '<span class="badge badge-mine">Your offer</span>' : ''}
+        </div>
+      </div>
+      <p class="offer-meta">Mentor: <strong class="offer-mentor-chip">${escapeHtml(memberName(offer.mentorId))}</strong> · ${escapeHtml(offer.category)}</p>
+      <dl class="facts">
+        <div class="fact"><dt>Duration</dt><dd>${offer.duration} min</dd></div>
+        <div class="fact"><dt>Cost</dt><dd>${offer.cost} credit${offer.cost === 1 ? '' : 's'}</dd></div>
+        <div class="fact"><dt>Rating</dt><dd class="rating">${ratingText(offer)}</dd></div>
+        <div class="fact"><dt>Open slots</dt><dd>${fullyBooked ? '<span class="badge badge-full">Fully Booked</span>' : `${open}`}</dd></div>
+      </dl>
     </div>
-    <p class="offer-meta">Mentor: <strong>${escapeHtml(memberName(offer.mentorId))}</strong> · ${escapeHtml(offer.category)}</p>
-    <dl class="facts">
-      <div class="fact"><dt>Duration</dt><dd>${offer.duration} min</dd></div>
-      <div class="fact"><dt>Cost</dt><dd>${offer.cost} credit${offer.cost === 1 ? '' : 's'}</dd></div>
-      <div class="fact"><dt>Rating</dt><dd class="rating">${ratingText(offer)}</dd></div>
-      <div class="fact"><dt>Open slots</dt><dd>${fullyBooked ? '<span class="badge badge-full">Fully Booked</span>' : `${open}`}</dd></div>
-    </dl>
-    ${
-      fullyBooked
-        ? '<p class="note">No open future slots. Booking is closed for this offer.</p>'
-        : `<button class="btn btn-sm btn-ghost" type="button" data-toggle="${offer.id}" aria-expanded="${isOpen}">
-             ${isOpen ? 'Hide slots' : `Show ${open} slot${open === 1 ? '' : 's'}`}
-           </button>`
-    }
-    ${isOpen && !fullyBooked ? slotListHtml(offer, isMine) : ''}
+    <div class="offer-footer">
+      ${
+        fullyBooked
+          ? '<p class="note">No open future slots. Booking is currently closed for this offer.</p>'
+          : `<button class="btn btn-sm btn-ghost" type="button" data-toggle="${offer.id}" aria-expanded="${isOpen}">
+               ${isOpen ? 'Hide slots' : `View ${open} available slot${open === 1 ? '' : 's'}`}
+             </button>`
+      }
+      ${isOpen && !fullyBooked ? slotListHtml(offer, isMine) : ''}
+    </div>
   </article>`;
 }
 
@@ -237,7 +316,11 @@ function renderMarketplace() {
   dom.resultCount.textContent = `${list.length} of ${data.offers.length} offers shown.`;
   dom.offerList.innerHTML = list.length
     ? list.map((offer) => offerCardHtml(offer, now)).join('')
-    : `<p class="empty">No offers match your search and filters. Try another word, category or level.</p>`;
+    : `<div class="empty">
+         <p class="empty-title">No matching offers found</p>
+         <p>No offers match your current search and filter settings. Try searching for another topic or reset the filters.</p>
+         <button id="empty-clear-filters" class="btn btn-sm btn-primary" type="button">Reset all filters</button>
+       </div>`;
 }
 
 function handleBook(button) {
@@ -246,12 +329,18 @@ function handleBook(button) {
   button.disabled = true;
   button.textContent = 'Booking…';
 
-  const result = rules.bookSession(data, data.currentMemberId, button.dataset.book, button.dataset.slot);
+  const offerId = button.dataset.book;
+  const slotId = button.dataset.slot;
+  const result = rules.bookSession(data, data.currentMemberId, offerId, slotId);
   ui.busy = false;
 
   if (result.ok) save();
   flash(result.message, result.ok ? 'success' : 'error');
   render();
+
+  // Keep focus on the toggled offer's toggle button for keyboard users
+  const toggleBtn = document.querySelector(`[data-toggle="${offerId}"]`);
+  if (toggleBtn) toggleBtn.focus();
 }
 
 /* ---------- wallet ---------- */
@@ -263,34 +352,73 @@ function renderWallet() {
     .filter((row) => row.memberId === member.id)
     .sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
 
-  dom.walletBalance.innerHTML = `<span class="balance-number">${balance}</span>
-    <span class="balance-note">credits for ${escapeHtml(member.name)}. Balance = 10 + the sum of ${rows.length} ledger entr${rows.length === 1 ? 'y' : 'ies'}.</span>`;
+  const initialCredits = member.startingCredits != null ? member.startingCredits : rules.STARTING_CREDITS;
+
+  dom.walletBalance.innerHTML = `
+    <div class="balance-hero">
+      <div class="balance-main">
+        <span class="balance-label">Current Balance</span>
+        <div class="balance-figure">
+          <span class="balance-number">${balance}</span>
+          <span class="balance-unit">credits</span>
+        </div>
+      </div>
+      <div class="balance-stats">
+        <div class="balance-stat">
+          <span class="stat-label">Active Member</span>
+          <span class="stat-val">${escapeHtml(member.name)}</span>
+        </div>
+        <div class="balance-stat">
+          <span class="stat-label">Starting Base</span>
+          <span class="stat-val">${initialCredits} credits</span>
+        </div>
+        <div class="balance-stat">
+          <span class="stat-label">Total Transactions</span>
+          <span class="stat-val">${rows.length}</span>
+        </div>
+      </div>
+    </div>`;
 
   if (rows.length === 0) {
-    dom.walletLedger.innerHTML = '<p class="empty">No wallet activity yet. Book a session to make the first entry.</p>';
+    dom.walletLedger.innerHTML = `
+      <div class="empty">
+        <p class="empty-title">No wallet transactions yet</p>
+        <p>Book a learning session or teach a peer to create your first ledger entry.</p>
+        <button class="btn btn-sm btn-primary" type="button" data-nav="marketplace">Browse Marketplace</button>
+      </div>`;
     return;
   }
 
-  dom.walletLedger.innerHTML = `<div class="table-wrap"><table>
-    <caption class="muted small" style="text-align:left;padding:.5rem .8rem">Wallet ledger for ${escapeHtml(member.name)}</caption>
-    <thead><tr><th scope="col">Date</th><th scope="col">Type</th><th scope="col">Details</th><th scope="col" class="num">Amount</th><th scope="col">Booking ID</th></tr></thead>
+  dom.walletLedger.innerHTML = `<div class="table-wrap"><table class="ledger-table">
+    <caption class="sr-only">Wallet transaction ledger for ${escapeHtml(member.name)}</caption>
+    <thead><tr>
+      <th scope="col">Date</th>
+      <th scope="col">Type</th>
+      <th scope="col">Details</th>
+      <th scope="col" class="num">Amount</th>
+      <th scope="col">Booking ID</th>
+    </tr></thead>
     <tbody>${rows
       .map((row) => {
         const sign = row.amount > 0 ? '+' : '';
         const cls = row.amount >= 0 ? 'amount-pos' : 'amount-neg';
+        let badgeType = 'badge-booked';
+        if (row.type === 'earning') badgeType = 'badge-completed';
+        else if (row.type === 'refund') badgeType = 'badge-level';
+
         return `<tr>
-          <td>${rules.formatWhen(row.date)}</td>
-          <td>${typeLabel[row.type] || escapeHtml(row.type)}</td>
-          <td>${escapeHtml(row.description || '')}</td>
-          <td class="num ${cls}">${sign}${row.amount}</td>
-          <td class="mono">${row.bookingId ? escapeHtml(row.bookingId) : '—'}</td>
+          <td data-label="Date">${rules.formatWhen(row.date)}</td>
+          <td data-label="Type"><span class="badge ${badgeType}">${typeLabel[row.type] || escapeHtml(row.type)}</span></td>
+          <td data-label="Details">${escapeHtml(row.description || '')}</td>
+          <td data-label="Amount" class="num"><span class="amount-pill ${cls}">${sign}${row.amount} cr</span></td>
+          <td data-label="Booking ID" class="mono">${row.bookingId ? escapeHtml(row.bookingId) : '—'}</td>
         </tr>`;
       })
       .join('')}</tbody>
   </table></div>`;
 }
 
-/* ---------- my sessions ---------- */
+/* ---------- my sessions (Upcoming & Past Split) ---------- */
 
 function sessionCardHtml(booking, role) {
   const now = Date.now();
@@ -304,36 +432,47 @@ function sessionCardHtml(booking, role) {
   if (role === 'learner' && booking.status === 'Booked') {
     if (startMs > now) {
       const full = startMs - now >= rules.FULL_REFUND_HOURS * 60 * 60 * 1000;
-      const label = full
-        ? `Cancel (full refund of ${booking.cost})`
-        : `Cancel (${half} refund, ${booking.cost - half} forfeited)`;
-      actions = `<div class="session-actions">
-        <button class="btn btn-sm btn-danger" type="button" data-cancel="${booking.id}">${label}</button>
-      </div>`;
+      const refund = full ? booking.cost : half;
+      const forfeited = booking.cost - refund;
+
+      actions = `
+        <div class="refund-preview">
+          <div class="refund-preview-head">
+            <span class="refund-badge ${full ? 'is-full' : 'is-partial'}">${full ? 'Full Refund' : 'Late Cancellation'}</span>
+          </div>
+          <p class="refund-text">Cancelling will refund <strong>${refund} credit${refund === 1 ? '' : 's'}</strong> to your wallet${
+            forfeited > 0 ? ` (<strong>${forfeited} credit${forfeited === 1 ? '' : 's'}</strong> will be forfeited)` : ''
+          }. The slot will reopen immediately.</p>
+        </div>
+        <div class="session-actions">
+          <button class="btn btn-sm btn-danger" type="button" data-cancel="${booking.id}">Cancel session (${refund} credit refund)</button>
+        </div>`;
     } else {
       actions = '<p class="note">This session has started, so cancelling is closed.</p>';
     }
   }
+
   if (role === 'learner' && booking.status === 'Completed') {
     if (booking.ratingScore == null) {
       actions = `<div class="session-actions">
         <div class="field">
           <label for="rate-${booking.id}">Your rating (1 to 5)</label>
           <select id="rate-${booking.id}">
-            <option value="">Choose</option>
-            <option value="1">1 — Poor</option>
-            <option value="2">2 — Fair</option>
-            <option value="3">3 — Good</option>
-            <option value="4">4 — Very good</option>
-            <option value="5">5 — Excellent</option>
+            <option value="">Select rating</option>
+            <option value="1">1 ★ — Poor</option>
+            <option value="2">2 ★★ — Fair</option>
+            <option value="3">3 ★★★ — Good</option>
+            <option value="4">4 ★★★★ — Very good</option>
+            <option value="5">5 ★★★★★ — Excellent</option>
           </select>
         </div>
-        <button class="btn btn-sm btn-primary" type="button" data-rate="${booking.id}">Send rating</button>
+        <button class="btn btn-sm btn-primary" type="button" data-rate="${booking.id}">Submit rating</button>
       </div>`;
     } else {
-      actions = `<p class="note">You rated this session ${booking.ratingScore} of 5.</p>`;
+      actions = `<p class="note">You rated this session <strong>${booking.ratingScore} of 5 ★</strong>.</p>`;
     }
   }
+
   if (booking.status === 'Cancelled') {
     const refund = booking.refund ?? 0;
     const forfeited = booking.forfeited ?? 0;
@@ -341,6 +480,7 @@ function sessionCardHtml(booking, role) {
       forfeited > 0 ? `, forfeited ${forfeited} credit${forfeited === 1 ? '' : 's'}` : ''
     }. The slot is open again.</p>`;
   }
+
   if (role === 'mentor' && booking.status === 'Booked') {
     actions = '<p class="note">Mark this session completed in the Mentor Desk after it starts.</p>';
   }
@@ -348,9 +488,9 @@ function sessionCardHtml(booking, role) {
   return `<article class="card session">
     <div class="session-head">
       <div>
-        <p class="mono muted">${escapeHtml(booking.id)}</p>
-        <p class="session-title"><strong>${escapeHtml(booking.title)}</strong></p>
-        <p class="muted small">${otherLabel}: ${escapeHtml(other)} · ${rules.formatWhen(booking.start)} · ${booking.cost} credit${booking.cost === 1 ? '' : 's'}</p>
+        <p class="mono muted small">${escapeHtml(booking.id)}</p>
+        <p class="session-title">${escapeHtml(booking.title)}</p>
+        <p class="session-meta">${otherLabel}: <strong>${escapeHtml(other)}</strong> · ${rules.formatWhen(booking.start)} · ${booking.cost} credit${booking.cost === 1 ? '' : 's'}</p>
       </div>
       <span class="badge badge-${badgeClass}">${booking.status}</span>
     </div>
@@ -360,16 +500,66 @@ function sessionCardHtml(booking, role) {
 
 function renderSessions() {
   const memberId = data.currentMemberId;
+  const now = Date.now();
   const learning = data.bookings.filter((b) => b.learnerId === memberId).sort(byStart);
   const teaching = data.bookings.filter((b) => b.mentorId === memberId).sort(byStart);
 
-  dom.learnerSessions.innerHTML = learning.length
-    ? learning.map((b) => sessionCardHtml(b, 'learner')).join('')
-    : '<p class="empty">You have no sessions yet. Book a slot in the Marketplace to start learning.</p>';
+  // Split into Upcoming and Past
+  const upcomingLearning = learning.filter((b) => b.status === 'Booked' && Date.parse(b.start) > now);
+  const pastLearning = learning.filter((b) => !(b.status === 'Booked' && Date.parse(b.start) > now));
 
-  dom.teacherSessions.innerHTML = teaching.length
-    ? teaching.map((b) => sessionCardHtml(b, 'mentor')).join('')
-    : '<p class="empty">No one has booked your offers yet. Publish a slot in the Mentor Desk.</p>';
+  const upcomingTeaching = teaching.filter((b) => b.status === 'Booked' && Date.parse(b.start) > now);
+  const pastTeaching = teaching.filter((b) => !(b.status === 'Booked' && Date.parse(b.start) > now));
+
+  // Render Learning
+  if (learning.length === 0) {
+    dom.learnerSessions.innerHTML = `
+      <div class="empty">
+        <p class="empty-title">No learning sessions found</p>
+        <p>You haven't booked any learning sessions yet. Browse the Marketplace to exchange skills!</p>
+        <button class="btn btn-sm btn-primary" type="button" data-nav="marketplace">Browse Marketplace</button>
+      </div>`;
+  } else {
+    let html = '';
+    if (upcomingLearning.length > 0) {
+      html += `<div class="sessions-subgroup">
+        <h4 class="sessions-subgroup-title">Upcoming Learning (${upcomingLearning.length})</h4>
+        ${upcomingLearning.map((b) => sessionCardHtml(b, 'learner')).join('')}
+      </div>`;
+    }
+    if (pastLearning.length > 0) {
+      html += `<div class="sessions-subgroup">
+        <h4 class="sessions-subgroup-title">Past & Completed Sessions (${pastLearning.length})</h4>
+        ${pastLearning.map((b) => sessionCardHtml(b, 'learner')).join('')}
+      </div>`;
+    }
+    dom.learnerSessions.innerHTML = html;
+  }
+
+  // Render Teaching
+  if (teaching.length === 0) {
+    dom.teacherSessions.innerHTML = `
+      <div class="empty">
+        <p class="empty-title">No teaching sessions found</p>
+        <p>No members have booked your offers yet. Publish new slots in the Mentor Desk to offer your skills.</p>
+        <button class="btn btn-sm btn-primary" type="button" data-nav="mentor">Open Mentor Desk</button>
+      </div>`;
+  } else {
+    let html = '';
+    if (upcomingTeaching.length > 0) {
+      html += `<div class="sessions-subgroup">
+        <h4 class="sessions-subgroup-title">Upcoming Teaching (${upcomingTeaching.length})</h4>
+        ${upcomingTeaching.map((b) => sessionCardHtml(b, 'mentor')).join('')}
+      </div>`;
+    }
+    if (pastTeaching.length > 0) {
+      html += `<div class="sessions-subgroup">
+        <h4 class="sessions-subgroup-title">Completed & Past Sessions (${pastTeaching.length})</h4>
+        ${pastTeaching.map((b) => sessionCardHtml(b, 'mentor')).join('')}
+      </div>`;
+    }
+    dom.teacherSessions.innerHTML = html;
+  }
 }
 
 function handleCancel(button) {
@@ -394,7 +584,8 @@ function handleRate(button) {
   const select = el(`rate-${bookingId}`);
   const score = select ? select.value : '';
   if (!score) {
-    flash('Choose a rating from 1 to 5 first.', 'error');
+    flash('Please choose a rating from 1 to 5 first.', 'error');
+    if (select) select.focus();
     return;
   }
   ui.busy = true;
@@ -414,7 +605,11 @@ function renderMentorBookings() {
     .sort(byStart);
 
   if (rows.length === 0) {
-    dom.mentorBookings.innerHTML = '<p class="empty">No bookings on your offers yet.</p>';
+    dom.mentorBookings.innerHTML = `
+      <div class="empty">
+        <p class="empty-title">No bookings yet</p>
+        <p>No bookings have been made on your offers yet. Keep your time slots up to date so members can find you.</p>
+      </div>`;
     return;
   }
 
@@ -426,19 +621,19 @@ function renderMentorBookings() {
       let action = '';
       if (booking.status === 'Booked') {
         action = canComplete
-          ? `<button class="btn btn-sm btn-primary" type="button" data-complete="${booking.id}">Mark completed (+${booking.cost})</button>`
+          ? `<button class="btn btn-sm btn-primary" type="button" data-complete="${booking.id}">Mark completed (+${booking.cost} cr)</button>`
           : '<span class="note">You can mark this completed after it starts.</span>';
       } else if (booking.status === 'Completed') {
-        action = `<span class="note">Credits earned: +${booking.cost}.</span>`;
+        action = `<span class="note">Credits earned: <strong>+${booking.cost}</strong>.</span>`;
       } else {
-        action = '<span class="note">Cancelled. It cannot be completed.</span>';
+        action = '<span class="note">Cancelled session.</span>';
       }
       return `<article class="card session">
         <div class="session-head">
           <div>
-            <p class="mono muted">${escapeHtml(booking.id)}</p>
-            <p class="session-title"><strong>${escapeHtml(booking.title)}</strong></p>
-            <p class="muted small">Learner: ${escapeHtml(memberName(booking.learnerId))} · ${rules.formatWhen(booking.start)} · ${booking.cost} credit${booking.cost === 1 ? '' : 's'}</p>
+            <p class="mono muted small">${escapeHtml(booking.id)}</p>
+            <p class="session-title">${escapeHtml(booking.title)}</p>
+            <p class="session-meta">Learner: <strong>${escapeHtml(memberName(booking.learnerId))}</strong> · ${rules.formatWhen(booking.start)} · ${booking.cost} credit${booking.cost === 1 ? '' : 's'}</p>
           </div>
           <span class="badge badge-${booking.status.toLowerCase()}">${booking.status}</span>
         </div>
@@ -451,7 +646,11 @@ function renderMentorBookings() {
 function renderMentorOffers() {
   const offers = data.offers.filter((offer) => offer.mentorId === data.currentMemberId);
   if (offers.length === 0) {
-    dom.mentorOffers.innerHTML = '<p class="empty">You have no offers yet. Create one with the form above.</p>';
+    dom.mentorOffers.innerHTML = `
+      <div class="empty">
+        <p class="empty-title">You have no published offers</p>
+        <p>Create your first offer using the form above to share your expertise and earn credits.</p>
+      </div>`;
     return;
   }
   dom.mentorOffers.innerHTML = offers
@@ -461,8 +660,8 @@ function renderMentorOffers() {
       return `<article class="card session">
         <div class="session-head">
           <div>
-            <p class="session-title"><strong>${escapeHtml(offer.title)}</strong></p>
-            <p class="muted small">${escapeHtml(offer.category)} · ${escapeHtml(offer.level)} · ${offer.duration} min · ${offer.cost} credit${offer.cost === 1 ? '' : 's'} · rated ${avg == null ? 'not yet' : `${avg} / 5`}</p>
+            <p class="session-title">${escapeHtml(offer.title)}</p>
+            <p class="session-meta">${escapeHtml(offer.category)} · ${escapeHtml(offer.level)} · ${offer.duration} min · ${offer.cost} credit${offer.cost === 1 ? '' : 's'} · ${avg == null ? 'No ratings yet' : `rated ★ ${avg} / 5`}</p>
           </div>
           <span class="badge ${open === 0 ? 'badge-full' : 'badge-open'}">${open === 0 ? 'Fully Booked' : `${open} open slot${open === 1 ? '' : 's'}`}</span>
         </div>
@@ -482,10 +681,50 @@ function handleComplete(button) {
   render();
 }
 
+function clearFormErrors() {
+  const errFields = [
+    dom.errOTitle,
+    dom.errOCategory,
+    dom.errOLevel,
+    dom.errODuration,
+    dom.errOCost,
+    dom.errOSlots,
+  ];
+  errFields.forEach((f) => {
+    if (f) f.textContent = '';
+  });
+  const inputs = [
+    dom.oTitle,
+    dom.oCategory,
+    dom.oLevel,
+    dom.oDuration,
+    dom.oCost,
+    dom.oSlot1,
+    dom.oSlot2,
+    dom.oSlot3,
+  ];
+  inputs.forEach((i) => {
+    if (i) i.classList.remove('is-invalid');
+  });
+  if (dom.offerError) dom.offerError.textContent = '';
+}
+
+function setFieldError(fieldId, errorEl, message) {
+  const input = el(fieldId);
+  if (input) {
+    input.classList.add('is-invalid');
+    input.focus();
+  }
+  if (errorEl) {
+    errorEl.textContent = message;
+  }
+}
+
 /* ---------- render all ---------- */
 
 function render() {
   renderMemberSelect();
+  renderHeaderBalance();
   fillCategorySelects();
   renderMarketplace();
   renderWallet();
@@ -506,7 +745,9 @@ dom.enterApp.addEventListener('click', () => {
   if (active) active.focus();
 });
 
-dom.toastClose.addEventListener('click', hideToast);
+if (dom.toastClose) {
+  dom.toastClose.addEventListener('click', hideToast);
+}
 
 dom.tabs.forEach((tab) => {
   tab.addEventListener('click', () => {
@@ -531,7 +772,7 @@ dom.memberSelect.addEventListener('change', () => {
   ui.openOfferId = null;
   save();
   render();
-  flash(`You are now ${currentMember().name}.`, 'info');
+  flash(`Active member switched to ${currentMember().name}.`, 'info');
 });
 
 dom.resetDemo.addEventListener('click', () => {
@@ -539,13 +780,47 @@ dom.resetDemo.addEventListener('click', () => {
   data = resetState();
   ui.openOfferId = null;
   dom.offerForm.reset();
-  dom.offerError.textContent = '';
+  clearFormErrors();
   dom.search.value = '';
   dom.filterCategory.value = '';
   dom.filterLevel.value = '';
   dom.sort.value = 'cost-asc';
   render();
-  flash('Demo reset. Seed data, balances and slots are back to the start.', 'success');
+  flash('Demo reset. Seed data, balances and slots restored to starting state.', 'success');
+});
+
+if (dom.clearFilters) {
+  dom.clearFilters.addEventListener('click', () => {
+    dom.search.value = '';
+    dom.filterCategory.value = '';
+    dom.filterLevel.value = '';
+    dom.sort.value = 'cost-asc';
+    renderMarketplace();
+    dom.search.focus();
+  });
+}
+
+// Global click delegation for clear filters inside empty state and data-nav links
+document.addEventListener('click', (event) => {
+  if (event.target && event.target.id === 'empty-clear-filters') {
+    dom.search.value = '';
+    dom.filterCategory.value = '';
+    dom.filterLevel.value = '';
+    dom.sort.value = 'cost-asc';
+    renderMarketplace();
+    dom.search.focus();
+    return;
+  }
+
+  const navButton = event.target.closest('[data-nav]');
+  if (navButton) {
+    const targetTab = navButton.dataset.nav;
+    if (TAB_IDS.includes(targetTab)) {
+      setTab(targetTab);
+      const tabBtn = dom.tabs.find((t) => t.dataset.tab === targetTab);
+      if (tabBtn) tabBtn.focus();
+    }
+  }
 });
 
 ['input', 'change'].forEach((eventName) => {
@@ -553,6 +828,20 @@ dom.resetDemo.addEventListener('click', () => {
   dom.filterCategory.addEventListener(eventName, renderMarketplace);
   dom.filterLevel.addEventListener(eventName, renderMarketplace);
   dom.sort.addEventListener(eventName, renderMarketplace);
+});
+
+// Clear input error states on edit
+[dom.oTitle, dom.oCategory, dom.oLevel, dom.oDuration, dom.oCost, dom.oSlot1, dom.oSlot2, dom.oSlot3].forEach((input) => {
+  if (input) {
+    input.addEventListener('input', () => {
+      input.classList.remove('is-invalid');
+      if (dom.offerError) dom.offerError.textContent = '';
+    });
+    input.addEventListener('change', () => {
+      input.classList.remove('is-invalid');
+      if (dom.offerError) dom.offerError.textContent = '';
+    });
+  }
 });
 
 dom.offerList.addEventListener('click', (event) => {
@@ -585,6 +874,8 @@ dom.mentorBookings.addEventListener('click', (event) => {
 
 dom.offerForm.addEventListener('submit', (event) => {
   event.preventDefault();
+  clearFormErrors();
+
   const toIso = (value) => (value ? new Date(value).toISOString() : '');
   const result = rules.createOffer(data, data.currentMemberId, {
     title: dom.oTitle.value,
@@ -596,24 +887,40 @@ dom.offerForm.addEventListener('submit', (event) => {
   });
 
   if (!result.ok) {
-    dom.offerError.textContent = result.message;
-    flash(result.message, 'error');
+    const msg = result.message;
+    dom.offerError.textContent = msg;
+
+    // Route error to specific field
+    if (msg.includes('title')) {
+      setFieldError('o-title', dom.errOTitle, msg);
+    } else if (msg.includes('category')) {
+      setFieldError('o-category', dom.errOCategory, msg);
+    } else if (msg.includes('level')) {
+      setFieldError('o-level', dom.errOLevel, msg);
+    } else if (msg.includes('duration')) {
+      setFieldError('o-duration', dom.errODuration, msg);
+    } else if (msg.includes('cost') || msg.includes('credit')) {
+      setFieldError('o-cost', dom.errOCost, msg);
+    } else if (msg.includes('slot') || msg.includes('date') || msg.includes('time')) {
+      setFieldError('o-slot-1', dom.errOSlots, msg);
+    }
+
+    flash(msg, 'error');
     return;
   }
 
   save();
-  dom.offerError.textContent = '';
+  clearFormErrors();
   dom.offerForm.reset();
   render();
   flash(result.message, 'success');
 });
 
-/* ---------- start ---------- */
+/* ---------- startup ---------- */
 
 render();
 const initialTab = tabFromHash();
 if (initialTab) {
-  // The URL hash remembers the screen after a refresh.
   dom.landing.hidden = true;
   dom.app.hidden = false;
   setTab(initialTab);
