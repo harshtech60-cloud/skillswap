@@ -3953,6 +3953,7 @@ const BOOKS = [
     }
 
     function onKeyDown(event) {
+      if (suspended) return;
       if (event.key === "Escape" && mode === "detail") {
         event.preventDefault();
         closeDetail();

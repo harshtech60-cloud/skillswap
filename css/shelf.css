@@ -647,10 +647,11 @@
     .loading {
       position: absolute;
       inset: 0;
-      z-index: 20;
+      z-index: 5;
       display: grid;
       background: var(--paper);
       place-items: center;
+      pointer-events: none;
     }
 
     .loading__inner {
@@ -1617,6 +1618,53 @@
       transform: translateY(-1px);
       border-color: var(--ink);
       background: rgba(244, 238, 230, 0.12);
+    }
+
+    @media (max-width: 720px) {
+      .static-fallback {
+        grid-template-rows: auto auto 1fr;
+        gap: 16px;
+        padding: 20px 16px;
+      }
+
+      .fallback__footer {
+        order: -1;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+        padding-top: 0;
+        padding-bottom: 14px;
+        border-top: none;
+        border-bottom: 1px solid var(--rule);
+      }
+
+      .fallback__header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+        padding-bottom: 14px;
+      }
+
+      .fallback__header h2 {
+        font-size: clamp(1.75rem, 7vw, 2.5rem);
+        line-height: 0.96;
+      }
+
+      .fallback__status {
+        max-width: none;
+        text-align: left;
+      }
+
+      .fallback__grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        min-width: 0;
+        padding: 8px 0 16px;
+      }
+
+      .fallback-book {
+        min-height: 120px;
+        padding: 14px;
+      }
     }
     .detail-marketplace-btn {
       width: 100%;

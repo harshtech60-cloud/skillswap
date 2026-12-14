@@ -530,6 +530,10 @@ p { margin: 0 0 0.75rem; }
   color: var(--ink);
 }
 
+#app .rating {
+  white-space: nowrap;
+}
+
 #app .offer-footer {
   margin-top: auto;
   display: flex;
@@ -1153,8 +1157,15 @@ p { margin: 0 0 0.75rem; }
   #app .filters { grid-template-columns: 1fr; }
   #app .filter-actions { grid-column: span 1; }
   #app .offer-grid { grid-template-columns: 1fr; }
-  #app .tabs { gap: 0.2rem; }
+  #app .tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.35rem;
+    overflow-x: visible;
+  }
   #app .tab { padding: 0.65rem 0.35rem; font-size: 0.72rem; min-height: 44px; }
+  #app .form-card { padding: 1rem; }
+  #app .form-group { padding: 0.85rem; margin-bottom: 0.9rem; }
   #app .toast, .toast { right: 1rem; left: 1rem; bottom: 1rem; width: auto; }
 
   #app .ledger-table thead { display: none; }

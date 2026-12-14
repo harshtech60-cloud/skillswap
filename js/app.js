@@ -3,7 +3,54 @@
 import * as rules from './rules.js';
 import { loadState, saveState, resetState } from './store.js';
 import { CATEGORIES } from './seed.js';
-import { initShelf, pauseShelf, resumeShelf, getCurrentVolumeCategory } from './shelf.js';
+
+let shelfModule = null;
+let shelfLoadPromise = null;
+
+async function loadShelfModule() {
+  if (shelfModule) return shelfModule;
+  if (!shelfLoadPromise) {
+    shelfLoadPromise = import('./shelf.js')
+      .then((mod) => {
+        shelfModule = mod;
+        return mod;
+      })
+      .catch((error) => {
+        console.warn('SkillSwap: 3D shelf could not load, showing static catalog.', error);
+        const loadingEl = document.getElementById('loading');
+        const fallbackEl = document.getElementById('static-fallback');
+        if (loadingEl) loadingEl.hidden = true;
+        if (fallbackEl) fallbackEl.hidden = false;
+        return null;
+      });
+  }
+  return shelfLoadPromise;
+}
+
+function initShelf() {
+  if (dom.landing && dom.landing.hidden) return;
+  loadShelfModule().then((mod) => {
+    if (mod && (!dom.landing || !dom.landing.hidden)) {
+      mod.initShelf();
+    }
+  });
+}
+
+function pauseShelf() {
+  if (shelfModule) shelfModule.pauseShelf();
+}
+
+function resumeShelf() {
+  if (shelfModule) {
+    shelfModule.resumeShelf();
+  } else {
+    initShelf();
+  }
+}
+
+function getCurrentVolumeCategory() {
+  return shelfModule ? shelfModule.getCurrentVolumeCategory() : '';
+}
 
 let data = loadState();
 
