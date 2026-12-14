@@ -21,6 +21,8 @@ const dom = {
   memberSelect: el('member-select'),
   resetDemo: el('reset-demo'),
   flash: el('flash'),
+  toast: el('toast'),
+  toastClose: el('toast-close'),
   tabs: Array.from(document.querySelectorAll('.tab')),
   panels: {
     marketplace: el('panel-marketplace'),
@@ -70,9 +72,24 @@ const byStart = (a, b) => Date.parse(a.start) - Date.parse(b.start);
 
 const typeLabel = { booking: 'Booking', refund: 'Refund', earning: 'Earning' };
 
+let toastTimer = null;
+
+function hideToast() {
+  dom.toast.hidden = true;
+  if (toastTimer) {
+    clearTimeout(toastTimer);
+    toastTimer = null;
+  }
+}
+
 function flash(message, kind = 'info') {
   dom.flash.textContent = message;
-  dom.flash.className = `flash is-${kind}`;
+  dom.toast.className = `toast is-${kind}`;
+  dom.toast.hidden = false;
+  if (toastTimer) clearTimeout(toastTimer);
+  // Booking IDs must stay readable: never shorter than 8 seconds.
+  const stayMs = kind === 'error' ? 12000 : 8500;
+  toastTimer = setTimeout(hideToast, stayMs);
 }
 
 function save() {
@@ -96,7 +113,14 @@ function currentMember() {
 
 /* ---------- tabs ---------- */
 
-function setTab(tab) {
+const TAB_IDS = ['marketplace', 'wallet', 'sessions', 'mentor'];
+
+function tabFromHash() {
+  const hash = window.location.hash.replace('#', '');
+  return TAB_IDS.includes(hash) ? hash : null;
+}
+
+function setTab(tab, syncHash = true) {
   ui.tab = tab;
   dom.tabs.forEach((button) => {
     button.setAttribute('aria-selected', String(button.dataset.tab === tab));
@@ -104,6 +128,7 @@ function setTab(tab) {
   Object.entries(dom.panels).forEach(([key, panel]) => {
     panel.hidden = key !== tab;
   });
+  if (syncHash) history.replaceState(null, '', `#${tab}`);
 }
 
 /* ---------- marketplace ---------- */
@@ -475,10 +500,13 @@ dom.enterApp.addEventListener('click', () => {
   dom.landing.hidden = true;
   dom.app.hidden = false;
   render();
-  setTab('marketplace');
-  const active = dom.tabs.find((tab) => tab.dataset.tab === 'marketplace');
+  const tab = tabFromHash() || 'marketplace';
+  setTab(tab);
+  const active = dom.tabs.find((button) => button.dataset.tab === tab);
   if (active) active.focus();
 });
+
+dom.toastClose.addEventListener('click', hideToast);
 
 dom.tabs.forEach((tab) => {
   tab.addEventListener('click', () => {
@@ -582,5 +610,13 @@ dom.offerForm.addEventListener('submit', (event) => {
 
 /* ---------- start ---------- */
 
-setTab('marketplace');
 render();
+const initialTab = tabFromHash();
+if (initialTab) {
+  // The URL hash remembers the screen after a refresh.
+  dom.landing.hidden = true;
+  dom.app.hidden = false;
+  setTab(initialTab);
+} else {
+  setTab('marketplace', false);
+}

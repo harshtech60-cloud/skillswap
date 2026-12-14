@@ -2,7 +2,7 @@
 
 A peer skill-exchange app that pays members in time credits. Teach one hour, learn one hour.
 
-**Roll No: 2601070030**
+**Harsh — Enrollment No: 2601070030**
 
 Frontend only. No sign-in, no auth, no database. All data lives in `localStorage` (key `skillswap_v1`) and stays after a refresh.
 
