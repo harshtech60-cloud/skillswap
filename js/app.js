@@ -496,14 +496,21 @@ function render() {
 
 /* ---------- events ---------- */
 
-dom.enterApp.addEventListener('click', () => {
+function openApp(tab = tabFromHash() || 'marketplace') {
   dom.landing.hidden = true;
   dom.app.hidden = false;
   render();
-  const tab = tabFromHash() || 'marketplace';
   setTab(tab);
   const active = dom.tabs.find((button) => button.dataset.tab === tab);
   if (active) active.focus();
+  window.scrollTo(0, 0);
+}
+
+dom.enterApp.addEventListener('click', () => openApp());
+
+// Landing page links open the app on their own tab.
+document.querySelectorAll('[data-open-tab]').forEach((button) => {
+  button.addEventListener('click', () => openApp(button.dataset.openTab));
 });
 
 dom.toastClose.addEventListener('click', hideToast);

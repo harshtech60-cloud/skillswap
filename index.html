@@ -12,19 +12,174 @@
 
 <!-- Landing -->
 <section id="landing" class="landing" aria-labelledby="landing-title">
-  <div class="hero">
-    <h1 id="landing-title">Teach one hour.<br />Learn one hour.</h1>
-    <p class="hero-line">Students swap skills using time credits, not money.</p>
+  <div class="lp-bg" aria-hidden="true">
+    <span class="lp-blob lp-blob-a"></span>
+    <span class="lp-blob lp-blob-b"></span>
+    <span class="lp-blob lp-blob-c"></span>
+    <span class="lp-grid"></span>
+  </div>
+
+  <header class="lp-header">
+    <nav class="lp-nav" aria-label="Landing">
+      <a class="lp-brand" href="#landing">
+        <span class="lp-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 16 12 6l6 10" />
+            <circle cx="12" cy="18.5" r="1.2" fill="currentColor" stroke="none" />
+          </svg>
+        </span>
+        SkillSwap
+      </a>
+      <ul class="lp-links">
+        <li><button class="lp-link" type="button" data-open-tab="marketplace">Marketplace</button></li>
+        <li><button class="lp-link" type="button" data-open-tab="wallet">Wallet</button></li>
+        <li><button class="lp-link" type="button" data-open-tab="sessions">My Sessions</button></li>
+        <li><button class="lp-link" type="button" data-open-tab="mentor">Mentor Desk</button></li>
+      </ul>
+      <button class="lp-btn lp-btn-sm" type="button" data-open-tab="marketplace">Open the app</button>
+    </nav>
+  </header>
+
+  <div class="lp-hero">
+    <p class="lp-badge">
+      <span class="lp-dot" aria-hidden="true"></span>
+      Demo app with 5 demo members · no sign-in, no database
+    </p>
+    <h1 id="landing-title">Teach one hour.<br />Learn one <span class="lp-grad">hour</span>.</h1>
+    <p class="lp-lede">
+      Swap skills with other students and pay in time credits, not money. Everyone starts with 10. Book a
+      session, then teach one back to earn them again.
+    </p>
+    <div class="lp-actions">
+      <button id="enter-app" class="lp-btn" type="button">
+        Enter the app
+        <span aria-hidden="true">→</span>
+      </button>
+      <a class="lp-btn lp-btn-ghost" href="#how">See how it works</a>
+    </div>
     <p class="hero-credit">
       Built by <strong>Harsh</strong> · Enrollment ID (Roll No): <strong>2601070030</strong>
     </p>
-    <button id="enter-app" class="btn btn-hero" type="button">Enter app</button>
-    <ol class="steps">
-      <li><span class="step-num" aria-hidden="true">1</span>Browse</li>
-      <li><span class="step-num" aria-hidden="true">2</span>Book</li>
-      <li><span class="step-num" aria-hidden="true">3</span>Teach and earn</li>
-    </ol>
   </div>
+
+  <div class="lp-mock">
+    <div class="lp-window" aria-hidden="true">
+      <div class="lp-win-bar">
+        <span class="lp-win-dots"><i></i><i></i><i></i></span>
+        <span class="lp-win-title">SkillSwap · Marketplace</span>
+        <span class="lp-win-pill">Alex · 10 credits</span>
+      </div>
+      <div class="lp-win-body">
+        <aside class="lp-win-side">
+          <p class="lp-side-label">Wallet</p>
+          <p class="lp-balance">10</p>
+          <p class="lp-side-note">time credits</p>
+          <ul class="lp-ledger">
+            <li><span>Booked · Python</span><span class="neg">−3</span></li>
+            <li><span>Taught · Git</span><span class="pos">+3</span></li>
+            <li><span>Cancel · UI</span><span class="pos">+2</span></li>
+          </ul>
+        </aside>
+        <div class="lp-win-main">
+          <div class="lp-win-head">
+            <span>Open offers</span>
+            <span class="lp-chip">12 skills</span>
+          </div>
+          <ul class="lp-offers">
+            <li class="lp-offer">
+              <span class="lp-offer-title">Python for data work</span>
+              <span class="lp-offer-meta">Priya · 60 min · Beginner</span>
+              <span class="lp-cost">3</span>
+            </li>
+            <li class="lp-offer">
+              <span class="lp-offer-title">Design system basics</span>
+              <span class="lp-offer-meta">Maya · 60 min · Intermediate</span>
+              <span class="lp-cost">5</span>
+            </li>
+            <li class="lp-offer">
+              <span class="lp-offer-title">Interview practice</span>
+              <span class="lp-offer-meta">Jordan · 30 min · Advanced</span>
+              <span class="lp-cost">2</span>
+            </li>
+            <li class="lp-offer lp-offer-full">
+              <span class="lp-offer-title">SQL joins, step by step</span>
+              <span class="lp-offer-meta">Sam · 60 min · Beginner</span>
+              <span class="lp-flag">Fully booked</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section class="lp-section" id="how" aria-labelledby="how-title">
+    <p class="lp-eyebrow">How it works</p>
+    <h2 id="how-title">Three steps, one credit balance</h2>
+    <ol class="lp-steps">
+      <li>
+        <span class="lp-step-num" aria-hidden="true">1</span>
+        <h3>Browse the marketplace</h3>
+        <p>Filter 18 offers by category, level, cost or rating. Each offer shows its open slots.</p>
+      </li>
+      <li>
+        <span class="lp-step-num" aria-hidden="true">2</span>
+        <h3>Book with credits</h3>
+        <p>Credits leave your wallet when you book. You get a booking ID and the slot closes for others.</p>
+      </li>
+      <li>
+        <span class="lp-step-num" aria-hidden="true">3</span>
+        <h3>Teach and earn</h3>
+        <p>Publish an offer on the Mentor Desk. When you mark a session completed, its credits reach you.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="lp-section" id="features" aria-labelledby="features-title">
+    <p class="lp-eyebrow">Inside the app</p>
+    <h2 id="features-title">Rules you can see working</h2>
+    <div class="lp-bento">
+      <article class="lp-card lp-card-wide">
+        <h3>A wallet that adds itself up</h3>
+        <p>The balance is always 10 plus the ledger. Every entry shows the date, the type, the amount and the booking ID.</p>
+        <ul class="lp-rows">
+          <li><span class="lp-tag lp-tag-pos">Taught</span><span>+3 · BK-1002</span><span class="lp-muted-sm">11 Dec</span></li>
+          <li><span class="lp-tag lp-tag-neg">Booked</span><span>−3 · BK-1005</span><span class="lp-muted-sm">12 Dec</span></li>
+          <li><span class="lp-tag lp-tag-pos">Refund</span><span>+3 · BK-1006</span><span class="lp-muted-sm">13 Dec</span></li>
+        </ul>
+      </article>
+      <article class="lp-card">
+        <h3>Fair booking checks</h3>
+        <p>No double booking, no past slots, no more than 3 open sessions and no time clashes.</p>
+        <ul class="lp-checks">
+          <li>Own offer</li>
+          <li>Slot still open</li>
+          <li>Under 3 booked</li>
+          <li>No overlap</li>
+          <li>Credits enough</li>
+        </ul>
+      </article>
+      <article class="lp-card">
+        <h3>Clear cancellations</h3>
+        <p>Cancel 2 hours or more before the start and you get a full refund. Later, you get half and the rest is marked as forfeited.</p>
+      </article>
+      <article class="lp-card lp-card-wide lp-card-desk">
+        <h3>Mentor Desk</h3>
+        <p>Publish an offer with at least one free slot in the next 7 days. Your bookings arrive in start-time order, ready to mark completed once the session begins.</p>
+        <p class="lp-note">Everything is saved in this browser. Use Reset Demo to start again.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="lp-cta" aria-labelledby="cta-title">
+    <h2 id="cta-title">Start with 10 credits</h2>
+    <p>Choose any demo member, book a session, then teach one back.</p>
+    <button class="lp-btn" type="button" data-open-tab="marketplace">Enter the app</button>
+  </section>
+
+  <footer class="lp-footer">
+    <p><strong>SkillSwap</strong> — peer skill exchange paid in time credits.</p>
+    <p>Built by Harsh · Enrollment ID (Roll No): 2601070030</p>
+  </footer>
 </section>
 
 <!-- App shell -->
